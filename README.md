@@ -465,7 +465,7 @@ smartdist-ai/
 │   ├── inference/                           # Layanan inferensi peramalan multi-horizon offline & online
 │   ├── models/                              # Pembungkus model LightGBM, XGBoost, SeasonalNaive
 │   └── training/                            # Pipeline pelatihan model, evaluator, registri model
-├── screenshots/                             # Dokumentasi Aset Visual
+├── assets/                                  # Video MP4 & GIF Demo Aplikasi
 │   ├── README.md                            # Panduan pengambilan tangkapan layar & proteksi privasi
 │   ├── dashboard/                           # Tangkapan layar ringkasan eksekutif & analitik penjualan
 │   ├── forecasting/                         # Tangkapan layar peramalan permintaan

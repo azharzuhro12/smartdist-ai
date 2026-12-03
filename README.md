@@ -76,26 +76,21 @@ Aplikasi ini menyediakan enam antarmuka operasional utama:
 
 ---
 
-## 3. Tampilan Antarmuka (Dashboard)
+## 3. Tampilan Antarmuka (Dashboard & Live Demo)
 
-Antarmuka dasbor web dibangun menggunakan Next.js 14 (App Router) dan Tailwind CSS.
+Antarmuka dasbor web dibangun menggunakan Next.js 14 (App Router), Tailwind CSS, Recharts, dan dilengkapi *floating* **SmartDist AI Copilot** (dukungan Bahasa Indonesia & Inggris).
 
-| Executive Overview | Demand Forecasting |
-| :---: | :---: |
-| ![Executive Overview](screenshots/dashboard/executive-overview.png) | ![Demand Forecasting](screenshots/forecasting/demand-forecasting.png) |
-| *Tren pendapatan tingkat tinggi, peringatan kritis & ranking cabang* | *Prediksi multi-horizon (7h/14h/30h) vs data penjualan aktual* |
+![SmartDist AI Live Demo](assets/demo_smartdist_ai.gif)
 
-| Inventory Optimization | AI Business Assistant |
-| :---: | :---: |
-| ![Inventory Optimization](screenshots/inventory/inventory-optimization.png) | ![AI Business Assistant](screenshots/assistant/ai-business-assistant.png) |
-| *Safety Stock, Dynamic ROP, EOQ & Matriks Analisis ABC-XYZ* | *Safe Text-to-SQL, sitasi SOP & badge transparansi data* |
+Video demo resolusi penuh (HD MP4): [`assets/demo_smartdist_ai.mp4`](assets/demo_smartdist_ai.mp4)
 
-| Sales Analytics | Anomaly Detection |
-| :---: | :---: |
-| ![Sales Analytics](screenshots/dashboard/sales-analytics.png) | ![Anomaly Detection](screenshots/anomalies/anomaly-detection.png) |
-| *Analisis multi-dimensi volume penjualan & pendapatan per cabang* | *Triase anomali multi-bukti & indikator tingkat keparahan* |
+Alur yang ditampilkan pada demo langsung di atas:
+- **Executive Overview & Sales Analytics:** KPI agregat 648.648 observasi harian, distribusi volume 33 famili produk, dan peringkat 54 cabang ritel.
+- **Demand Forecasting (LightGBM):** Prediksi permintaan multi-horizon (7, 14, dan 30 hari) terhadap data aktual.
+- **Inventory Optimization & Anomaly Explorer:** Perhitungan dinamis *Safety Stock*, *ROP*, *EOQ*, serta inspeksi anomali multi-indikator.
+- **Floating SmartDist AI Copilot (`Tanya AI`):** Tanya jawab bahasa alami (Bahasa Indonesia & Inggris) untuk *Safe Text-to-SQL*, prediksi LightGBM, evaluasi stok, deteksi anomali, dan sitasi SOP internal.
 
-> *Catatan: Seluruh tangkapan layar di atas diambil secara langsung dari aplikasi yang sedang berjalan pada resolusi 1440×1000. Untuk panduan demonstrasi teknis berdurasi 5–7 menit, silakan merujuk ke [Portfolio Demonstration Guide](docs/deployment/portfolio-demo-guide.md).*
+> *Catatan: Demo di atas direkam langsung dari aplikasi yang sedang berjalan secara lokal (`Next.js 14` + `FastAPI` + `PostgreSQL 16` + `Redis 7`). Untuk panduan demonstrasi teknis berdurasi 5–7 menit, silakan merujuk ke [Portfolio Demonstration Guide](docs/deployment/portfolio-demo-guide.md).*
 
 ---
 

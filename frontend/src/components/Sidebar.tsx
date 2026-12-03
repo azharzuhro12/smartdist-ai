@@ -21,7 +21,6 @@ const navigation = [
   { name: "Demand Forecasting", href: "/forecasting", icon: LineChart },
   { name: "Inventory Decision", href: "/inventory", icon: Boxes },
   { name: "Anomaly Explorer", href: "/anomalies", icon: AlertTriangle },
-  { name: "AI Assistant", href: "/assistant", icon: Bot, highlight: true },
 ];
 
 export const Sidebar: React.FC = () => {
@@ -55,8 +54,7 @@ export const Sidebar: React.FC = () => {
                 "group flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-medium transition-colors",
                 isActive
                   ? "bg-sky-50 text-sky-700"
-                  : "text-slate-600 hover:bg-slate-50 hover:text-slate-900",
-                item.highlight && !isActive && "text-sky-600 font-semibold"
+                  : "text-slate-600 hover:bg-slate-50 hover:text-slate-900"
               )}
             >
               <Icon
@@ -64,17 +62,10 @@ export const Sidebar: React.FC = () => {
                   "h-5 w-5 transition-colors",
                   isActive
                     ? "text-sky-600"
-                    : item.highlight
-                    ? "text-sky-500"
                     : "text-slate-400 group-hover:text-slate-600"
                 )}
               />
               <span className="flex-1">{item.name}</span>
-              {item.highlight && (
-                <span className="flex items-center gap-1 rounded-full bg-sky-100 px-2 py-0.5 text-[10px] font-semibold text-sky-700">
-                  <Sparkles className="h-3 w-3" /> AI
-                </span>
-              )}
             </Link>
           );
         })}

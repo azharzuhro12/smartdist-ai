@@ -38,28 +38,88 @@ class AIAssistantOrchestrator:
         self.rag_tool = RAGPolicyTool()
         self.sql_tool = SafeSQLTool()
 
+    @staticmethod
+    def _clean_policy_text(raw: str) -> str:
+        """Converts raw LaTeX and markdown noise from SOP chunks into clean readable text."""
+        txt = re.sub(r"^#{1,4}\s+.*$", "", raw, flags=re.MULTILINE).strip()
+        replacements = [
+            (r"\$\$", ""),
+            (r"\$", ""),
+            (r"\\bar\{D\}", "D̄"),
+            (r"\\bar\{L\}", "L̄"),
+            (r"\\sigma_L", "σ_L"),
+            (r"\\sigma_D", "σ_D"),
+            (r"\\sigma", "σ"),
+            (r"\\cdot", "×"),
+            (r"\\times", "×"),
+            (r"\\le\b", "≤"),
+            (r"\\ge\b", "≥"),
+            (r"\\sqrt\{([^}]+)\}", r"√(\1)"),
+            (r"\\frac\{([^}]+)\}\{([^}]+)\}", r"(\1) / (\2)"),
+        ]
+        for pat, rep in replacements:
+            txt = re.sub(pat, rep, txt)
+        txt = re.sub(r"\n{3,}", "\n\n", txt).strip()
+        return txt
+
+    @staticmethod
+    def _is_indonesian(query: str) -> bool:
+        q = query.lower()
+        id_markers = [
+            "tampilkan", "berikan", "apa", "berapa", "mana", "bagaimana", "kenapa",
+            "produk", "terlaris", "penjualan", "cabang", "toko", "peringkat", "tertinggi",
+            "kategori", "pendapatan", "omzet", "stok", "persediaan", "gudang", "pemasok",
+            "anomali", "kritis", "terbaru", "prediksi", "ramalan", "permintaan", "hari",
+            "evaluasi", "kebijakan", "aturan", "rumus", "lonjakan", "penurunan", "untuk",
+            "dan", "yang", "di", "ke", "dari", "cek", "tolong", "minta", "jelaskan",
+        ]
+        words = set(re.findall(r"[a-z]+", q))
+        return any(m in words for m in id_markers)
+
     def classify_intent(self, query: str) -> str:
         """Classifies user query into the appropriate operational intent."""
         q = query.lower().strip()
 
         # Policy & SOP questions (formulas, guidelines, approval thresholds, rules)
-        if any(w in q for w in ["sop", "policy", "guideline", "formula", "approval", "how to calculate", "what is eoq", "threshold", "operating hours", "christmas"]):
+        if any(w in q for w in [
+            "sop", "policy", "guideline", "formula", "approval", "how to calculate",
+            "what is eoq", "threshold", "operating hours", "christmas",
+            "kebijakan", "aturan", "pedoman", "rumus", "persetujuan", "cara hitung",
+            "jam operasional", "natal",
+        ]):
             return AssistantIntent.POLICY
 
         # Forecasting queries
-        if any(w in q for w in ["forecast", "predict", "future sales", "next 7 days", "next 14 days", "next 30 days", "horizon"]):
+        if any(w in q for w in [
+            "forecast", "predict", "future sales", "next 7 days", "next 14 days",
+            "next 30 days", "horizon",
+            "prediksi", "ramalan", "perkiraan", "permintaan", "7 hari", "14 hari",
+            "30 hari", "minggu depan", "bulan depan",
+        ]):
             return AssistantIntent.FORECAST
 
         # Inventory optimization queries
-        if any(w in q for w in ["reorder", "safety stock", "stockout", "shortage", "replenish", "eoq", "inventory level", "stock level", "on hand", "inventory"]):
+        if any(w in q for w in [
+            "reorder", "safety stock", "stockout", "shortage", "replenish", "eoq",
+            "inventory level", "stock level", "on hand", "inventory",
+            "restock", "stok", "persediaan", "kekurangan", "pengisian ulang", "evaluasi stok",
+        ]):
             return AssistantIntent.INVENTORY
 
         # Anomaly detection queries
-        if any(w in q for w in ["anomaly", "anomalies", "spike", "drop", "outlier", "irregular", "surge"]):
+        if any(w in q for w in [
+            "anomaly", "anomalies", "spike", "drop", "outlier", "irregular", "surge",
+            "anomali", "lonjakan", "penurunan drastis", "tidak wajar", "kritis",
+        ]):
             return AssistantIntent.ANOMALY
 
         # Data & sales analytics (top products, branch performance, ranking, query)
-        if any(w in q for w in ["top", "sales", "revenue", "branch", "store", "volume", "sold", "supplier", "warehouse", "category"]):
+        if any(w in q for w in [
+            "top", "sales", "revenue", "branch", "store", "volume", "sold", "supplier",
+            "warehouse", "category",
+            "terlaris", "tertinggi", "terbanyak", "penjualan", "pendapatan", "omzet",
+            "cabang", "toko", "produk", "kategori", "pemasok", "gudang", "peringkat", "ranking",
+        ]):
             return AssistantIntent.SQL
 
         return AssistantIntent.GENERAL
@@ -105,6 +165,7 @@ class AIAssistantOrchestrator:
                 }
 
             intent = self.classify_intent(query)
+            is_id = self._is_indonesian(query)
 
             # 1. RAG Policy Intent
             if intent == AssistantIntent.POLICY:
@@ -113,13 +174,42 @@ class AIAssistantOrchestrator:
                 top = passages[0] if passages else None
 
                 if top:
-                    answer = (
-                        f"### {top['title']} ({top['section']})\n\n"
-                        f"{top['content']}\n\n"
-                        f"{rag_res['citation_block']}"
-                    )
+                    clean_body = self._clean_policy_text(top["content"])
+                    if is_id:
+                        if any(k in q_lower for k in ["safety stock", "reorder", "rop", "stok pengaman"]):
+                            answer = (
+                                "Berdasarkan kebijakan **Inventory Replenishment & Stock Control (SOP-INV-001)**, berikut aturan utamanya:\n\n"
+                                "- **Reorder Point (ROP):** Batas stok minimum yang memicu pemesanan ulang otomatis dengan rumus **`ROP = (D̄ × L̄) + SS`**, di mana `D̄` adalah rata-rata permintaan harian, `L̄` adalah rata-rata *lead time* supplier, dan `SS` adalah *Safety Stock*.\n"
+                                "- **Safety Stock (SS):** Stok pengaman untuk mengantisipasi lonjakan permintaan maupun keterlambatan pengiriman supplier.\n"
+                                "- **Aturan Eksekusi:** Ketika **Stok Efektif** (`On-Hand + On-Order − Backorders`) berada pada atau di bawah **`≤ ROP`**, sistem otomatis merekomendasikan pembuatan *Purchase Order*.\n\n"
+                                "Detail rujukan resmi tercantum pada sumber SOP di bawah."
+                            )
+                        elif any(k in q_lower for k in ["eoq", "economic order"]):
+                            answer = (
+                                "Berdasarkan **SOP-INV-001**, **Economic Order Quantity (EOQ)** menentukan jumlah pemesanan paling optimal untuk menyeimbangkan biaya pesan (*ordering cost*) dan biaya simpan (*holding cost*) di gudang.\n\n"
+                                f"{clean_body}"
+                            )
+                        elif any(k in q_lower for k in ["approval", "persetujuan", "threshold", "batas"]):
+                            answer = (
+                                "Berdasarkan kebijakan **Procurement Policy & Supplier Management**, berikut ketentuan batas persetujuan (*approval threshold*) pemesanan:\n\n"
+                                f"{clean_body}"
+                            )
+                        else:
+                            answer = (
+                                f"Berdasarkan dokumen **{top['title']}** (*{top['section']}*), berikut ringkasan kebijakannya:\n\n"
+                                f"{clean_body}"
+                            )
+                    else:
+                        answer = (
+                            f"According to **{top['title']}** (*{top['section']}*):\n\n"
+                            f"{clean_body}"
+                        )
                 else:
-                    answer = "No exact policy matching your query was found in the SmartDist SOP index."
+                    answer = (
+                        "Maaf, belum ditemukan kebijakan SOP yang cocok persis dengan pertanyaan Anda di indeks SmartDist."
+                        if is_id
+                        else "No exact policy matching your query was found in the SmartDist SOP index."
+                    )
 
                 return {
                     "query": query,
@@ -133,12 +223,12 @@ class AIAssistantOrchestrator:
 
             # 2. Forecasting Intent
             elif intent == AssistantIntent.FORECAST:
-                prod_match = re.search(r"product\s+(\d+)", q_lower)
-                branch_match = re.search(r"branch\s+(\d+)|store\s+(\d+)", q_lower)
-                horizon_match = re.search(r"(\d+)\s*days?", q_lower)
+                prod_match = re.search(r"(?:product|produk)\s+(\d+)", q_lower)
+                branch_match = re.search(r"(?:branch|store|cabang|toko)\s+(\d+)", q_lower)
+                horizon_match = re.search(r"(\d+)\s*(?:days?|hari)", q_lower)
 
                 prod_id = int(prod_match.group(1)) if prod_match else 13
-                branch_id = int(branch_match.group(1) or branch_match.group(2)) if branch_match else 44
+                branch_id = int(branch_match.group(1)) if branch_match else 44
                 horizon = int(horizon_match.group(1)) if horizon_match else 7
                 if horizon not in {7, 14, 30}:
                     horizon = 7
@@ -157,15 +247,28 @@ class AIAssistantOrchestrator:
                 )
                 mean_daily = total_fc / len(pts) if pts else 0.0
 
-                answer = (
-                    f"### Demand Forecast ({horizon}-Day Horizon)\n"
-                    f"- **Product ID:** {prod_id}\n"
-                    f"- **Branch ID:** {branch_id}\n"
-                    f"- **Total Predicted Demand:** {total_fc:,.1f} units\n"
-                    f"- **Daily Average Demand:** {mean_daily:,.1f} units/day\n"
-                    f"- **Model Version:** {fc_res.get('model_version', 'LGBM_MultiStep_v1')}\n\n"
-                    f"Demand is projected recursively using lag and rolling calendar features."
-                )
+                if is_id:
+                    answer = (
+                        f"Berdasarkan model **LightGBM**, total perkiraan permintaan untuk **Produk #{prod_id}** di **Cabang #{branch_id}** "
+                        f"selama **{horizon} hari ke depan** adalah sekitar **{total_fc:,.1f} unit** "
+                        f"(rata-rata **{mean_daily:,.1f} unit/hari**).\n\n"
+                        f"- **Horizon Prediksi:** {horizon} hari\n"
+                        f"- **Total Estimasi Permintaan:** {total_fc:,.1f} unit\n"
+                        f"- **Rata-Rata Harian:** {mean_daily:,.1f} unit/hari\n"
+                        f"- **Model:** `{fc_res.get('model_version', 'LGBM_MultiStep_v1')}`\n\n"
+                        f"Prediksi ini dihitung secara rekursif menggunakan fitur lag penjualan dan pola musiman kalender."
+                    )
+                else:
+                    answer = (
+                        f"Using our **LightGBM** forecasting model, projected demand for **Product #{prod_id}** at **Branch #{branch_id}** "
+                        f"over the next **{horizon} days** is **{total_fc:,.1f} units** "
+                        f"(averaging **{mean_daily:,.1f} units/day**).\n\n"
+                        f"- **Forecast Horizon:** {horizon} days\n"
+                        f"- **Total Predicted Demand:** {total_fc:,.1f} units\n"
+                        f"- **Daily Average Demand:** {mean_daily:,.1f} units/day\n"
+                        f"- **Model Version:** `{fc_res.get('model_version', 'LGBM_MultiStep_v1')}`\n\n"
+                        f"Demand is projected recursively using lag and rolling calendar seasonality features."
+                    )
 
                 return {
                     "query": query,
@@ -179,12 +282,12 @@ class AIAssistantOrchestrator:
 
             # 3. Inventory Optimization Intent
             elif intent == AssistantIntent.INVENTORY:
-                prod_match = re.search(r"product\s+(\d+)", q_lower)
-                branch_match = re.search(r"branch\s+(\d+)|store\s+(\d+)", q_lower)
+                prod_match = re.search(r"(?:product|produk)\s+(\d+)", q_lower)
+                branch_match = re.search(r"(?:branch|store|cabang|toko)\s+(\d+)", q_lower)
 
                 if prod_match and branch_match:
                     prod_id = int(prod_match.group(1))
-                    branch_id = int(branch_match.group(1) or branch_match.group(2))
+                    branch_id = int(branch_match.group(1))
                     inv_res = self.inventory_tool.evaluate_item(prod_id, branch_id, db=active_db)
 
                     rec = inv_res.get("recommendation", {})
@@ -200,17 +303,28 @@ class AIAssistantOrchestrator:
                     decision = str(rec.get("decision", "MAINTAIN"))
                     explanation = rec.get("explanation", "Inventory evaluated successfully.")
 
-                    answer = (
-                        f"### Inventory Decision Evaluation\n"
-                        f"- **Product:** {inv_res.get('product_name')} (ID: {prod_id})\n"
-                        f"- **Branch:** {inv_res.get('branch_name')} (ID: {branch_id})\n"
-                        f"- **Available Stock:** {inv_res.get('available_stock', 'Not Set')} units\n"
-                        f"- **Safety Stock (SS):** {ss_str} units\n"
-                        f"- **Reorder Point (ROP):** {rop_str} units\n"
-                        f"- **Stockout Probability:** {stockout_pct_str}\n"
-                        f"- **Recommendation:** **{decision}** (Order Quantity: {order_qty} units)\n\n"
-                        f"**Explanation:** {explanation}"
-                    )
+                    if is_id:
+                        answer = (
+                            f"Berikut hasil evaluasi stok untuk **{inv_res.get('product_name')}** di **{inv_res.get('branch_name')}**:\n\n"
+                            f"Rekomendasi sistem saat ini adalah **{decision}** dengan jumlah pemesanan disarankan sebesar **{order_qty} unit** "
+                            f"(risiko kehabisan stok: **{stockout_pct_str}**).\n\n"
+                            f"- **Stok Tersedia:** {inv_res.get('available_stock', 'Belum diatur')} unit\n"
+                            f"- **Safety Stock (SS):** {ss_str} unit\n"
+                            f"- **Reorder Point (ROP):** {rop_str} unit\n"
+                            f"- **Probabilitas Stockout:** {stockout_pct_str}\n\n"
+                            f"**Catatan Analitik:** {explanation}"
+                        )
+                    else:
+                        answer = (
+                            f"Here is the inventory evaluation for **{inv_res.get('product_name')}** at **{inv_res.get('branch_name')}**:\n\n"
+                            f"The recommended action is **{decision}** with a suggested order quantity of **{order_qty} units** "
+                            f"(stockout risk: **{stockout_pct_str}**).\n\n"
+                            f"- **Available Stock:** {inv_res.get('available_stock', 'Not Set')} units\n"
+                            f"- **Safety Stock (SS):** {ss_str} units\n"
+                            f"- **Reorder Point (ROP):** {rop_str} units\n"
+                            f"- **Stockout Probability:** {stockout_pct_str}\n\n"
+                            f"**Explanation:** {explanation}"
+                        )
                     return {
                         "query": query,
                         "intent": intent,
@@ -230,12 +344,16 @@ class AIAssistantOrchestrator:
                     total_evaluated = summary_res.get("total", summary_res.get("total_items", len(items)))
                     total_reorders = summary_res.get("total_reorder_required", len(reorders))
 
-                    lines = [
-                        "### Inventory Optimization Overview",
-                        f"- **Total Products Evaluated:** {total_evaluated}",
-                        f"- **Immediate Reorder Triggers:** {total_reorders} items requiring replenishment",
-                        "\n**Priority Replenishment Recommendations:**",
-                    ]
+                    if is_id:
+                        lines = [
+                            f"Saat ini terdapat **{total_evaluated} item** yang dievaluasi dan **{total_reorders} item** memerlukan pengisian ulang segera.",
+                            "\n**Prioritas Rekomendasi Restock:**",
+                        ]
+                    else:
+                        lines = [
+                            f"Across **{total_evaluated} evaluated products**, **{total_reorders} items** currently require immediate replenishment.",
+                            "\n**Priority Replenishment Recommendations:**",
+                        ]
                     target_items = reorders[:5] if reorders else items[:5]
                     for it in target_items:
                         p_name = it.get("product_name")
@@ -247,7 +365,10 @@ class AIAssistantOrchestrator:
                             else rec_dict.get("recommended_order_quantity", 0)
                         )
                         urgency = it.get("risk_category") or rec_dict.get("urgency_level", "NORMAL")
-                        lines.append(f"- **{p_name}** at *{b_name}*: Order **{rec_qty} units** [Risk/Urgency: {urgency}]")
+                        if is_id:
+                            lines.append(f"- **{p_name}** di *{b_name}*: Pesan **{rec_qty} unit** (Urgensi: **{urgency}**)")
+                        else:
+                            lines.append(f"- **{p_name}** at *{b_name}*: Order **{rec_qty} units** (Urgency: **{urgency}**)")
 
                     answer = "\n".join(lines)
                     return {
@@ -273,22 +394,28 @@ class AIAssistantOrchestrator:
                 crit_cnt = summary.get("critical_count", sev_map.get("CRITICAL", 0))
                 high_cnt = summary.get("high_count", sev_map.get("HIGH", 0))
 
-                lines = [
-                    "### Sales Anomaly Detection Summary",
-                    f"- **Total Anomalies in System:** {summary.get('total_anomalies', 0)}",
-                    f"- **Pending Triage:** {pending_triage}",
-                    f"- **Critical Severity Count:** {crit_cnt}",
-                    f"- **High Severity Count:** {high_cnt}",
-                    "\n**Recent High-Severity Sales Anomalies:**",
-                ]
-
-                for a in recent:
-                    lines.append(
-                        f"- **{a['date']} — {a['product_name']} at {a['branch_name']}:** "
-                        f"{a['direction']} (Observed: {a['observed_qty']:.0f}, Expected: {a['expected_qty']:.0f}, "
-                        f"Severity: {a['severity']})\n"
-                        f"  *Cause:* {a['explanation'][:160]}..."
-                    )
+                total_anom = summary.get("total_anomalies", 0)
+                if is_id:
+                    lines = [
+                        f"Sistem mendeteksi total **{total_anom} anomali penjualan**, dengan **{crit_cnt} tingkat Critical**, **{high_cnt} tingkat High**, dan **{pending_triage} kasus** menunggu investigasi.",
+                        "\n**Anomali Penjualan Prioritas Terbaru:**",
+                    ]
+                    for a in recent:
+                        arah = "Lonjakan (Spike)" if str(a.get("direction", "")).upper() == "SPIKE" else "Penurunan (Drop)"
+                        lines.append(
+                            f"- **{a['date']} — {a['product_name']}** di *{a['branch_name']}*: **{arah}** "
+                            f"(Aktual **{a['observed_qty']:,.0f}** vs Ekspektasi **{a['expected_qty']:,.0f}** unit, Severity: **{a['severity']}**)"
+                        )
+                else:
+                    lines = [
+                        f"The anomaly ensemble detected **{total_anom} sales anomalies** overall — **{crit_cnt} Critical**, **{high_cnt} High**, with **{pending_triage}** pending triage.",
+                        "\n**Recent High-Priority Sales Anomalies:**",
+                    ]
+                    for a in recent:
+                        lines.append(
+                            f"- **{a['date']} — {a['product_name']}** at *{a['branch_name']}*: **{a['direction']}** "
+                            f"(Observed **{a['observed_qty']:,.0f}** vs Expected **{a['expected_qty']:,.0f}** units, Severity: **{a['severity']}**)"
+                        )
 
                 answer = "\n".join(lines)
                 return {
@@ -307,13 +434,50 @@ class AIAssistantOrchestrator:
                 rows = sql_res.get("rows", [])
                 cols = sql_res.get("columns", [])
 
-                lines = [
-                    "### Business Analytics Query Result",
-                    f"**Generated Safe SQL:** `{sql_res.get('sql')}`\n",
-                    f"**Rows Returned:** {sql_res.get('row_count')} | **Execution Time:** {sql_res.get('execution_time_ms')}ms\n",
-                ]
+                lines = []
+                if rows:
+                    top_row = rows[0]
+                    label = (
+                        top_row.get("product_name")
+                        or top_row.get("branch_name")
+                        or top_row.get("category_name")
+                        or top_row.get("supplier_name")
+                        or top_row.get("warehouse_name")
+                        or str(next(iter(top_row.values()), ""))
+                    )
+                    qty = top_row.get("total_quantity_sold") or top_row.get("quantity_sold") or top_row.get("total_units_in_stock")
+                    rev = top_row.get("total_estimated_revenue") or top_row.get("sales_amount")
+                    row_cnt = sql_res.get("row_count", len(rows))
+
+                    if is_id:
+                        summary_parts = [f"Berikut hasil analisis dari **{row_cnt} data** yang ditemukan di database SmartDist AI."]
+                        if label and qty is not None:
+                            detail = f"Peringkat tertinggi adalah **{label}** dengan total **{float(qty):,.0f} unit**"
+                            if rev is not None:
+                                detail += f" (estimasi pendapatan **${float(rev):,.2f}**)"
+                            summary_parts.append(detail + ".")
+                        elif label:
+                            summary_parts.append(f"Data teratas saat ini adalah **{label}**.")
+                        lines.append(" ".join(summary_parts))
+                    else:
+                        summary_parts = [f"Here is the analysis across **{row_cnt} matching records** from the SmartDist AI database."]
+                        if label and qty is not None:
+                            detail = f"The top performer is **{label}** with **{float(qty):,.0f} units**"
+                            if rev is not None:
+                                detail += f" (estimated revenue **${float(rev):,.2f}**)"
+                            summary_parts.append(detail + ".")
+                        elif label:
+                            summary_parts.append(f"The leading entry is **{label}**.")
+                        lines.append(" ".join(summary_parts))
+                else:
+                    lines.append(
+                        "Tidak ada data yang cocok dengan permintaan Anda."
+                        if is_id
+                        else "No matching records were found for your query."
+                    )
 
                 if rows and cols:
+                    lines.append("")
                     header = "| " + " | ".join(cols) + " |"
                     sep = "| " + " | ".join(["---"] * len(cols)) + " |"
                     lines.append(header)
@@ -321,6 +485,12 @@ class AIAssistantOrchestrator:
                     for r in rows[:10]:
                         row_vals = [str(r.get(c, "")) for c in cols]
                         lines.append("| " + " | ".join(row_vals) + " |")
+
+                lines.append("")
+                lines.append(f"**Generated Safe SQL:** `{sql_res.get('sql')}`")
+                lines.append(
+                    f"**Rows Returned:** {sql_res.get('row_count')} | **Execution Time:** {sql_res.get('execution_time_ms')}ms"
+                )
 
                 answer = "\n".join(lines)
                 return {

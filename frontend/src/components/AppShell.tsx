@@ -4,6 +4,7 @@ import React from "react";
 import { usePathname } from "next/navigation";
 import { Sidebar } from "@/components/Sidebar";
 import { Header } from "@/components/Header";
+import { FloatingChatbot } from "@/components/FloatingChatbot";
 
 export const AppShell: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const pathname = usePathname();
@@ -20,6 +21,7 @@ export const AppShell: React.FC<{ children: React.ReactNode }> = ({ children }) 
         <Header />
         <main className="p-8">{children}</main>
       </div>
+      <FloatingChatbot />
     </div>
   );
 };

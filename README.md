@@ -414,68 +414,64 @@ npm run build
 
 ```text
 smartdist-ai/
-├── .dockerignore                            # Filter konteks build Docker (konteks 24 MB)
-├── .env.example                             # Templat konfigurasi lingkungan pengembangan
-├── .env.production.example                  # Templat konfigurasi produksi least-privilege
-├── .gitignore                               # Aturan pengecualian berkas rahasia, backup, dan dataset
-├── LICENSE                                  # Berkas lisensi terbuka MIT
-├── README.md                                # Presentasi portofolio teknis repositori
-├── docker-compose.yml                       # Konfigurasi compose dev (pemetaan port lokal)
-├── docker-compose.prod.yml                  # Konfigurasi compose produksi (jaringan internal kontainer)
-├── ai_assistant/                            # Subsistem Asisten Bisnis AI
-│   ├── orchestrator.py                      # Pengklasifikasi niat & mesin perute alat multi-domain
-│   ├── rag/                                 # Temu kembali semantik ChromaDB & fallback TF-IDF
-│   ├── sql_agent/                           # Agen Text-to-SQL, SQLValidator, SafeSQLExecutor
-│   └── tools/                               # 6 Alat domain (sales, forecast, inventory, anomaly, rag, sql)
-├── backend/                                 # Subsistem Backend Utama
-│   ├── alembic/                             # Berkas skrip migrasi skema basis data
+├── .dockerignore
+├── .env.example
+├── .env.production.example
+├── .gitignore
+├── LICENSE
+├── README.md
+├── docker-compose.yml
+├── docker-compose.prod.yml
+├── ai_assistant/
+│   ├── orchestrator.py
+│   ├── rag/
+│   ├── sql_agent/
+│   └── tools/
+├── assets/
+│   ├── demo_smartdist_ai.gif
+│   └── demo_smartdist_ai.mp4
+├── backend/
+│   ├── alembic/
 │   ├── app/
-│   │   ├── api/                             # Router endpoint FastAPI, dependensi (RBAC, JWT)
-│   │   ├── core/                            # Konfigurasi, keamanan, rate_limit, csrf, logging, middleware
-│   │   ├── db/                              # Engine basis data sync & read-only, session maker, init_db
-│   │   ├── models/                          # Model ORM SQLAlchemy entitas bisnis & otentikasi
-│   │   ├── schemas/                         # Kontrak validasi data Pydantic v2
-│   │   ├── services/                        # Kalkulasi EOQ, ROP, Safety Stock, Monte Carlo, anomali
-│   │   └── workers/                         # Konfigurasi Celery & tugas pekerja latar belakang
-│   └── tests/                               # 253 Rangkaian pengujian otomatis backend
-├── docs/                                    # Dokumentasi Lengkap Proyek
-│   ├── README.md                            # Indeks utama navigasi dokumentasi
-│   ├── dataset-and-asset-licensing.md       # Panduan lisensi aset & provenansi data
-│   ├── architecture/                        # Dokumen topologi sistem & diagram alir data
-│   ├── machine-learning/                    # Rekayasa fitur, evaluasi model, strategi validasi
-│   ├── inventory/                           # Formulasi optimasi pengadaan & risiko kehabisan stok
-│   ├── anomaly-detection/                   # Metodologi skoring hibrida & benchmark sintetis
-│   ├── ai-assistant/                        # Integrasi alat, RAG, dan keamanan eksekusi SQL
-│   ├── security/                            # Otentikasi, role database, prosedur operasi keamanan
-│   ├── deployment/                          # SOP deployment, backup/restore, panduan pemantauan
-│   └── audit/                               # Arsip audit teknis (Fase 2 hingga Fase 6.5)
-├── frontend/                                # Aplikasi Antarmuka Pengguna Next.js 14
-│   ├── src/app/                             # Halaman App Router (6 dasbor domain + halaman masuk)
-│   ├── src/components/                      # Komponen UI modular, grafik Recharts, navigasi
-│   ├── src/lib/                             # Klien API bertipe data dengan ekstraksi token CSRF
-│   └── next.config.mjs                      # Konfigurasi header keamanan & Content Security Policy (CSP)
-├── infrastructure/                          # Konfigurasi Docker & Redis
-│   ├── docker/                              # Dockerfile.backend & Dockerfile.frontend non-root
-│   └── redis/                               # Berkas konfigurasi keamanan redis.conf
-├── ml/                                      # Subsistem Machine Learning Engineering
-│   ├── anomaly_detection/                   # Mesin penilaian anomali hibrida
-│   ├── artifacts/                           # Model serialisasi (LightGBM, XGBoost, Naive, IsoForest)
-│   ├── data/                                # Direktori data raw/processed/features (.gitkeep)
-│   ├── features/                            # Ekstraksi fitur lag, rolling, kalender, minyak & libur
-│   ├── inference/                           # Layanan inferensi peramalan multi-horizon offline & online
-│   ├── models/                              # Pembungkus model LightGBM, XGBoost, SeasonalNaive
-│   └── training/                            # Pipeline pelatihan model, evaluator, registri model
-├── assets/                                  # Video MP4 & GIF Demo Aplikasi
-│   ├── README.md                            # Panduan pengambilan tangkapan layar & proteksi privasi
-│   ├── dashboard/                           # Tangkapan layar ringkasan eksekutif & analitik penjualan
-│   ├── forecasting/                         # Tangkapan layar peramalan permintaan
-│   ├── inventory/                           # Tangkapan layar optimasi inventaris
-│   ├── anomalies/                           # Tangkapan layar deteksi anomali
-│   └── assistant/                           # Tangkapan layar asisten bisnis AI
-└── scripts/                                 # Skrip Otomasi & Operasional
-    ├── backup_db.sh                         # Skrip pencadangan PostgreSQL terkompresi dengan SHA256
-    ├── restore_db.sh                        # Skrip pemulihan bencana (*disaster recovery*) aman
-    └── provision_db_roles.sql               # Skrip penyusunan role least-privilege PostgreSQL
+│   │   ├── api/
+│   │   ├── core/
+│   │   ├── db/
+│   │   ├── models/
+│   │   ├── schemas/
+│   │   ├── services/
+│   │   └── workers/
+│   └── tests/
+├── docs/
+│   ├── README.md
+│   ├── dataset-and-asset-licensing.md
+│   ├── architecture/
+│   ├── machine-learning/
+│   ├── inventory/
+│   ├── anomaly-detection/
+│   ├── ai-assistant/
+│   ├── security/
+│   ├── deployment/
+│   └── audit/
+├── frontend/
+│   ├── src/app/
+│   ├── src/components/
+│   ├── src/lib/
+│   └── next.config.mjs
+├── infrastructure/
+│   ├── docker/
+│   └── redis/
+├── ml/
+│   ├── anomaly_detection/
+│   ├── artifacts/
+│   ├── data/
+│   ├── features/
+│   ├── inference/
+│   ├── models/
+│   └── training/
+└── scripts/
+    ├── backup_db.sh
+    ├── restore_db.sh
+    └── provision_db_roles.sql
 ```
 
 ---
